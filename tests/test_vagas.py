@@ -11,9 +11,9 @@ from unittest import mock
 
 from vagas import cli, fontes, rede, saida
 from vagas.filtro import SEM_TERMO, Resultado, avaliar
-from vagas.fontes import Adzuna, Greenhouse, Gupy, Remotive, Vaga, sem_repetidas
+from vagas.fontes import Adzuna, Greenhouse, Gupy, Vaga, sem_repetidas
 from vagas.perfil import ErroPerfil, carregar, montar
-from vagas.texto import cidade_de, contem, modelo_do_texto, no_brasil, normalizar, sigla
+from vagas.texto import contem, descolar, lugares, modelo_do_texto, no_brasil, normalizar, sigla
 
 HOJE = "2026-12-22"
 PERFIL = {
@@ -27,20 +27,20 @@ PERFIL = {
 
 def vaga(**k):
     base = dict(fonte="gupy", id="1", titulo="Analista de Dados", empresa="ACME", link="https://acme.gupy.io/job/1",
-                cidade="Campinas", estado="São Paulo", modelo="hibrido", tipo="efetivo", descricao="SQL e Power BI")
+                locais=[("Campinas", "São Paulo")], modelo="hibrido", tipo="efetivo", descricao="SQL e Power BI")
     return Vaga(**{**base, **k})
 
 
 def gupy(id=1, **k):
     """Registro no formato da API da Gupy."""
     return {"id": id, "name": "Analista de Dados", "jobUrl": f"https://acme.gupy.io/job/{id}", "careerPageName": "ACME",
-            "city": "Campinas", "state": "São Paulo", "country": "Brasil", "workplaceType": "hybrid", "isRemoteWork": False,
+            "city": "Campinas", "state": "São Paulo", "workplaceType": "hybrid",
             "type": "vacancy_type_effective", "publishedDate": "2026-12-20T12:00:00.000Z",
-            "applicationDeadline": "2027-01-05", "description": "<p>SQL e <b>Power&nbsp;BI</b></p>", **k}
+            "applicationDeadline": "2027-01-05T00:00:00.000Z", "description": "SQL e Power&nbsp;BI", **k}
 
 
-def pagina(*registros, total=None):
-    return {"data": list(registros), "pagination": {"total": len(registros) if total is None else total}}
+def pagina(*registros):
+    return {"data": list(registros), "pagination": {"total": len(registros), "limit": 100, "offset": 0}}
 
 
 class Texto(unittest.TestCase):
@@ -53,10 +53,26 @@ class Texto(unittest.TestCase):
         self.assertFalse(contem(normalizar("Biologia"), "bi"))
         self.assertTrue(contem(normalizar("Engenheira de Processos"), "engenheir* de processo*"))
 
+    def test_palavras_coladas_pela_gupy(self):
+        self.assertEqual(descolar("Conceitos LeanPower BIDesejável: PowerBI"), "Conceitos Lean Power BI Desejável: Power BI")
+        r = avaliar(vaga(descricao="Excel intermediárioPower BIDomínio de JavaScript"),
+                    montar({"buscas": ["dados"], "pontos": {"power bi": 1, "javascript": 1}}), HOJE)
+        self.assertEqual(r.pontos, 2)
+
     def test_lugares(self):
         self.assertEqual([sigla(x) for x in ("São Paulo", "sp", "Santa Catarina", "Bavaria", "")], ["SP", "SP", "SC", "", ""])
-        self.assertEqual([cidade_de(x) for x in ("São Paulo, Brazil", "Brazil, São Paulo", "Remote - Brazil", "Ji-Paraná/RO", None)],
-                         ["São Paulo", "São Paulo", "", "Ji-Paraná", ""])
+        for texto, esperado in (        # formatos vistos nas páginas do C6 Bank, Stone, QuintoAndar, VTEX, Wildlife e GitLab
+            ("Campinas, São Paulo, Brazil", [("Campinas", "SP")]),
+            ("São Paulo, Brazil", [("São Paulo", "SP")]),
+            ("São Paulo - SP", [("São Paulo", "SP")]),
+            ("Brasília, Federal District, Brazil", [("Brasília", "DF")]),
+            ("Rio de Janeiro; São Paulo, Sao Paulo, Brazil", [("Rio de Janeiro", "RJ"), ("São Paulo", "SP")]),
+            ("Santa Catarina, Brasil", [("", "SC")]),
+            ("Ji-Paraná/RO", [("Ji-Paraná", "RO")]),
+            ("Remote, Canada; Remote, United States", [("Canada", ""), ("United States", "")]),
+            ("Brasil", []), ("Remoto", []), ("Remote - Brazil", []), (None, []),
+        ):
+            self.assertEqual(lugares(texto), esperado, texto)
         for local in ("Remote - Brazil", "LATAM", "Curitiba", "Worldwide", "Remote", ""):
             self.assertTrue(no_brasil(local), local)
         for local in ("Remote - US", "Berlin, Germany", "North America", "USA Only"):
@@ -66,7 +82,10 @@ class Texto(unittest.TestCase):
         self.assertEqual(modelo_do_texto("Analista (Híbrido)"), "hibrido")
         self.assertEqual(modelo_do_texto("Analista - Remote, Brazil"), "remoto")
         self.assertEqual(modelo_do_texto("Analista", "Vaga 100% remota"), "remoto")
-        self.assertEqual(modelo_do_texto("Analista", "Prestar suporte remoto aos clientes"), "")
+        self.assertEqual(modelo_do_texto("Analista", "Atuação 100% presencial no escritório"), "presencial")
+        self.assertEqual(modelo_do_texto("Analista", "Auxílio home office para contratos híbridos ou remotos. #LI-Onsite"), "presencial")
+        for solto in ("Prestar suporte remoto", "Auxílio home office para contratos híbridos ou remotos", "Nuvem híbrida"):
+            self.assertEqual(modelo_do_texto("Analista", solto), "", solto)
 
 
 class PerfilTest(unittest.TestCase):
@@ -125,13 +144,14 @@ class Filtro(unittest.TestCase):
         self.assertIn("encerradas", self.motivo(prazo="2026-12-21"))
 
     def test_local(self):
-        longe = dict(cidade="Manaus", estado="Amazonas")
+        longe = dict(locais=[("Manaus", "Amazonas")])
         self.assertIn("Manaus", self.motivo(**longe))
         self.assertIn("Manaus", self.motivo(modelo="", **longe))
         self.assertEqual(self.motivo(modelo="remoto", **longe), "")
-        self.assertEqual(self.motivo(cidade="Joinville", estado="Santa Catarina"), "")
-        self.assertEqual(self.motivo(cidade="", estado=""), "")                         # na dúvida, mostra
-        self.assertIn("fora do Brasil", self.motivo(modelo="remoto", cidade="USA Only", estado="", brasil=False))
+        self.assertEqual(self.motivo(locais=[("Joinville", "Santa Catarina")]), "")
+        self.assertEqual(self.motivo(locais=[("Manaus", "AM"), ("Campinas", "SP")]), "")        # basta uma das cidades
+        self.assertEqual(self.motivo(locais=[]), "")                                    # na dúvida, mostra
+        self.assertIn("fora do Brasil (Bogotá)", self.motivo(modelo="remoto", locais=[("Bogotá", "")], brasil=False))
         self.assertEqual(self.motivo({"buscas": ["analista de dados"]}, **longe), "")   # sem lista: país todo
 
     def test_so_remoto(self):
@@ -163,18 +183,28 @@ class Fontes(unittest.TestCase):
         v = self.ler(Gupy(["x"]), pagina(gupy()))[0]
         self.assertEqual((v.uid, v.titulo, v.empresa, v.modelo, v.tipo, v.publicada, v.prazo),
                          ("gupy:1", "Analista de Dados", "ACME", "hibrido", "efetivo", "2026-12-20", "2027-01-05"))
+        self.assertEqual((v.onde, v.brasil), ("Campinas/SP", True))
         self.assertEqual(normalizar(v.descricao), "sql e power bi")
-        nulos = self.ler(Gupy(["x"]), pagina(gupy(city=None, state=None, description=None, applicationDeadline=None,
-                                                  workplaceType=None, isRemoteWork=True, type="vacancy_type_talent_pool")))[0]
-        self.assertEqual((nulos.cidade, nulos.modelo, nulos.tipo, nulos.prazo), ("", "remoto", "banco de talentos", ""))
+        vazia = self.ler(Gupy(["x"]), pagina(gupy(city="", state="", description=None, applicationDeadline=None,
+                                                  workplaceType="remote", type="vacancy_type_talent_pool")))[0]
+        self.assertEqual((vazia.brasil, vazia.locais, vazia.modelo, vazia.tipo, vazia.prazo), (True, [], "remoto", "banco de talentos", ""))
+
+    def test_gupy_cidade_sem_estado(self):      # valores vistos na API
+        for cidade, brasil, onde in (("Bogotá, D.c.", False, "Bogotá, D.c."), ("Lima", False, "Lima"),
+                                     ("Belo Horizonte Mg", True, "Belo Horizonte/MG"), ("Curitiba", True, "Curitiba")):
+            v = self.ler(Gupy(["x"]), pagina(gupy(city=cidade, state="")))[0]
+            self.assertEqual((v.brasil, v.onde), (brasil, onde))
 
     def test_gupy_pagina_ate_o_fim_e_avisa_quando_corta(self):
+        # Como na API real: a primeira página diz "total: 100" mesmo havendo mais
         p1, p2 = [gupy(i) for i in range(100)], [gupy(i) for i in range(100, 130)]
-        self.assertEqual(len(self.ler(Gupy(["x"]), pagina(*p1, total=130), pagina(*p2, total=130))), 130)
+        self.assertEqual(len(self.ler(Gupy(["x"]), pagina(*p1), pagina(*p2))), 130)
         self.assertEqual([c.args[1]["offset"] for c in self.chamadas], [0, 100])
-        with mock.patch.object(Gupy, "MAXIMO", 100):
-            self.assertEqual(len(self.ler(Gupy(["x"]), pagina(*p1, total=130))), 100)
-        self.assertIn("130 resultados", self.tela)
+        self.assertEqual(len(self.ler(Gupy(["x"]), pagina(*p1), pagina())), 100)
+        self.assertEqual(self.tela, "")
+        with mock.patch.object(Gupy, "MAX_PAGINAS", 1):
+            self.assertEqual(len(self.ler(Gupy(["x"]), pagina(*p1))), 100)
+        self.assertIn("mais de 100 resultados", self.tela)
 
     def test_greenhouse(self):
         v = self.ler(Greenhouse(["acme"]), {"jobs": [{
@@ -190,20 +220,13 @@ class Fontes(unittest.TestCase):
                 "id": "9", "title": "<strong>Analista</strong> de Dados", "redirect_url": "https://www.adzuna.com.br/9",
                 "company": {"display_name": "ACME"}, "created": "2026-12-19T10:00:00Z", "description": "SQL",
                 "location": {"display_name": "Campinas, São Paulo", "area": ["Brasil", "São Paulo", "Campinas"]}}]})[0]
-        self.assertEqual((normalizar(v.titulo), v.cidade, v.estado, v.modelo), ("analista de dados", "Campinas", "São Paulo", ""))
-
-    def test_remotive(self):
-        base = {"title": "BI Analyst", "url": "https://remotive.com/1", "company_name": "Acme",
-                "publication_date": "2026-12-18T00:00:00", "description": "<p>SQL</p>"}
-        aqui, la = self.ler(Remotive(), {"jobs": [{**base, "id": 1, "candidate_required_location": "LATAM"},
-                                                   {**base, "id": 2, "candidate_required_location": "USA"}]})
-        self.assertEqual((aqui.brasil, la.brasil, aqui.modelo), (True, False, "remoto"))
+        self.assertEqual((v.titulo, v.onde, v.modelo), ("Analista de Dados", "Campinas/SP", ""))
 
     def test_falha_nao_derruba_as_outras_e_aparece(self):
         def responder(url, params=None, **_):
             if params["jobName"] == "a":
                 raise RuntimeError("HTTP 500: x")
-            return pagina(gupy()) if params["jobName"] == "b" else {"data": [{"id": 1}], "pagination": {"total": 1}}
+            return pagina(gupy()) if params["jobName"] == "b" else pagina({"id": 1})
         with mock.patch.object(fontes, "http_json", side_effect=responder):
             vagas, falhas = fontes.coletar([Gupy(["a", "b", "c"])], log=lambda *_: None)
         self.assertEqual(len(vagas), 1)
@@ -246,6 +269,10 @@ class Saida(unittest.TestCase):
         self.assertIn("&lt;Sr&gt;", texto)
         mostradas = texto.count("<a href")
         self.assertIn(f"E mais {60 - mostradas} no relatório", texto)
+
+    def test_pontos_sem_o_asterisco_do_perfil(self):
+        self.assertEqual(saida.pontos(Resultado(vaga(), pontos=1, termos=["kaizen*"])), "1 ponto: kaizen")
+        self.assertEqual(saida.pontos(Resultado(vaga(), pontos=0)), "")
 
     def test_datas_de_outro_ano(self):
         d = saida.detalhes(vaga(publicada="2026-12-20", prazo="2027-01-05"), HOJE)

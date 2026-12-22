@@ -22,9 +22,8 @@ O relatório também lista as vagas que tinham o título certo mas caíram em ou
 | Fonte | O que cobre | Precisa de |
 |---|---|---|
 | **Gupy** | Empresas brasileiras que usam a Gupy, principal plataforma de seleção do país | Nada |
-| **Greenhouse** | Empresas escolhidas por você que publicam vagas por lá | Nome da empresa em `greenhouse = [...]` |
+| **Greenhouse** | Empresas que publicam por lá, como C6 Bank, Stone, QuintoAndar e VTEX | Nome da empresa em `greenhouse = [...]` |
 | **Adzuna** | Agregador de vários sites brasileiros | Chave grátis em developer.adzuna.com, nas variáveis `ADZUNA_APP_ID` e `ADZUNA_APP_KEY` |
-| **Remotive** | Vagas remotas internacionais, em inglês | `remotive = true` e termos em inglês |
 
 LinkedIn, Indeed e Catho ficaram de fora porque não têm API aberta e proíbem coleta automática. Para eles, use o alerta por e-mail do próprio site.
 

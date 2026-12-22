@@ -10,7 +10,6 @@ import urllib.parse
 
 from .filtro import SEM_TERMO
 from .rede import http_json
-from .texto import sigla
 
 MODELO = {"remoto": "remoto", "hibrido": "híbrido", "presencial": "presencial", "": "modelo não informado"}
 MAX_ISSUE = 50          # vagas por issue
@@ -41,9 +40,8 @@ def quantas(n):
 
 
 def detalhes(v, hoje):
-    lugar = "/".join(x for x in (v.cidade, sigla(v.estado)) if x)
     return " · ".join(x for x in (
-        lugar or ("" if v.modelo == "remoto" else "local não informado"), MODELO[v.modelo], v.tipo,
+        v.onde or ("" if v.modelo == "remoto" else "local não informado"), MODELO[v.modelo], v.tipo,
         v.publicada and f"publicada {_dia(v.publicada, hoje)}",
         v.prazo and f"inscrições até {_dia(v.prazo, hoje)}") if x)
 
@@ -51,7 +49,7 @@ def detalhes(v, hoje):
 def pontos(r):
     if not r.termos:
         return ""
-    return f"{r.pontos} ponto{'' if abs(r.pontos) == 1 else 's'}: {', '.join(r.termos)}"
+    return f"{r.pontos} ponto{'' if abs(r.pontos) == 1 else 's'}: {', '.join(r.termos).replace('*', '')}"
 
 
 def _item(r, hoje, caixa="", vista=""):

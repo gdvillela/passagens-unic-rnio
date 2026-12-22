@@ -23,6 +23,14 @@ UFS = {
 # Palavras que, no campo de local, indicam que dá para trabalhar do Brasil
 ABERTA_AO_BRASIL = ("brasil", "brazil", "latam", "latin america", "america latina", "south america",
                     "americas", "worldwide", "anywhere", "global")
+_NAO_E_LUGAR = ABERTA_AO_BRASIL + ("remot*", "hibrid*", "hybrid", "presencial", "onsite", "on site")
+# "#LI-Remote" e parecidas são etiquetas que as empresas põem no texto para o LinkedIn
+_MODELO_NA_DESCRICAO = {
+    "hibrido": ("#li hybrid", "modelo hibrido", "trabalho hibrido", "regime hibrido", "formato hibrido"),
+    "remoto": ("#li remote", "100 remot*", "totalmente remot*", "modelo remoto", "fully remote",
+               "modelo remote first", "trabalho remote first", "remote first model"),
+    "presencial": ("#li onsite", "100 presencial", "totalmente presencial", "modelo presencial", "regime presencial"),
+}
 
 
 def _palavras(texto, curinga=""):
@@ -33,6 +41,11 @@ def _palavras(texto, curinga=""):
 
 def normalizar(texto):
     return " ".join(_palavras(texto))
+
+
+def descolar(texto):
+    """Separa palavras que a fonte colou ao tirar o HTML: "Conceitos LeanPower BIDesejável"."""
+    return re.sub(r"(?<=[a-zà-ú0-9])(?=[A-ZÀ-Ú])|(?<=[A-ZÀ-Ú])(?=[A-ZÀ-Ú][a-zà-ú])", " ", texto)
 
 
 @lru_cache(maxsize=None)
@@ -53,6 +66,8 @@ def algum(texto, termos):
 
 
 _SIGLAS = {normalizar(nome): uf for uf, (nome, _) in UFS.items()} | {uf.lower(): uf for uf in UFS}
+_CAPITAIS = {normalizar(capital): uf for uf, (_, capital) in UFS.items()}
+_NO_BRASIL = ABERTA_AO_BRASIL + tuple(normalizar(nome) for par in UFS.values() for nome in par)
 
 
 def sigla(estado):
@@ -60,34 +75,36 @@ def sigla(estado):
     return _SIGLAS.get(normalizar(estado), "")
 
 
-_LUGARES_DO_BRASIL = ABERTA_AO_BRASIL + tuple(normalizar(x) for par in UFS.values() for x in par)
-
-
 def no_brasil(local):
     """O local, em texto livre, é no Brasil ou aceita quem mora aqui?"""
     n = normalizar(local)
-    return n in ("", "remote", "remoto") or algum(n, _LUGARES_DO_BRASIL)
+    return n in ("", "remote", "remoto") or algum(n, _NO_BRASIL)
 
 
-def cidade_de(local):
-    """Primeiro pedaço de "São Paulo, Brazil" ou "Remote - Brazil" que seja uma cidade."""
-    for parte in re.split(r"[,;|/()]|\s[-–]\s", local or ""):
-        n = normalizar(parte)
-        if n and not algum(n, ABERTA_AO_BRASIL + ("remot*", "hibrid*", "hybrid", "presencial", "onsite", "on site")):
-            return parte.strip()
-    return ""
+def lugares(local):
+    """[(cidade, estado)] de um local em texto livre.
+
+    "Campinas, São Paulo, Brazil" -> [("Campinas", "SP")]; "Rio de Janeiro; São Paulo" -> as duas;
+    "Brazil" ou "Remote" -> nenhuma."""
+    achados = []
+    for trecho in (local or "").split(";"):
+        partes = [p.strip() for p in re.split(r"[,|/()]|\s[-–]\s", trecho)]
+        partes = [p for p in partes if normalizar(p) and not algum(normalizar(p), _NAO_E_LUGAR)]
+        if not partes:
+            continue
+        cidade, *resto = partes
+        estado = next(filter(None, map(sigla, resto)), "") or _CAPITAIS.get(normalizar(cidade), "")
+        if not estado and sigla(cidade):        # veio só o estado
+            cidade, estado = "", sigla(cidade)
+        achados.append((cidade, estado))
+    return achados
 
 
 def modelo_do_texto(titulo_e_local, descricao=""):
-    """Modelo de trabalho quando a fonte não tem campo próprio. Na descrição só valem
-    expressões fechadas: "remoto" solto aparece em "suporte remoto", "acesso remoto"..."""
+    """Modelo de trabalho quando a fonte não tem campo próprio. Na descrição só valem expressões
+    fechadas: "remoto" e "home office" soltos aparecem em "suporte remoto" ou na lista de benefícios."""
     curto, longo = normalizar(titulo_e_local), normalizar(descricao)
-    if algum(curto, ("hibrid*", "hybrid")):
-        return "hibrido"
-    if algum(curto, ("remot*", "home office")):
-        return "remoto"
-    if algum(longo, ("modelo hibrido", "trabalho hibrido", "regime hibrido", "formato hibrido", "hybrid work*")):
-        return "hibrido"
-    if algum(longo, ("100 remot*", "totalmente remot*", "modelo remoto", "trabalho 100 home office", "fully remote")):
-        return "remoto"
-    return ""
+    for modelo, termos in (("hibrido", ("hibrid*", "hybrid")), ("remoto", ("remot*", "home office"))):
+        if algum(curto, termos):
+            return modelo
+    return next((modelo for modelo, termos in _MODELO_NA_DESCRICAO.items() if algum(longo, termos)), "")

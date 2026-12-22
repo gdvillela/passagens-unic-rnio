@@ -6,7 +6,7 @@ Duas etapas, para o resultado ser fácil de explicar:
 """
 from dataclasses import dataclass, field
 
-from .texto import algum, contem, normalizar, sigla
+from .texto import algum, contem, descolar, normalizar, sigla
 
 SEM_TERMO = "título sem termo de interesse"
 
@@ -23,7 +23,8 @@ def avaliar(vaga, perfil, hoje):
     motivo = _titulo(vaga, perfil) or _prazo(vaga, hoje) or _local(vaga, perfil)
     if motivo:
         return Resultado(vaga, motivo)
-    texto = normalizar(f"{vaga.titulo} {vaga.descricao}")
+    # O original fica junto porque descolar também parte nomes como "JavaScript"
+    texto = normalizar(f"{vaga.titulo} {vaga.descricao} {descolar(vaga.descricao)}")
     achados = sorted(((peso, termo) for termo, peso in perfil.pontos.items() if contem(texto, termo)),
                      key=lambda x: -x[0])
     return Resultado(vaga, "", sum(p for p, _ in achados), [t if p >= 0 else f"menos {t}" for p, t in achados])
@@ -44,17 +45,16 @@ def _prazo(v, hoje):
 
 
 def _local(v, p):
-    if normalizar(v.cidade) in p.cidades or sigla(v.estado) in p.estados:
-        perto = True
-    elif not v.brasil:
-        return f"fora do Brasil ({v.cidade})"
-    else:       # sem lista de lugares vale o país todo; local não informado passa, e o relatório avisa
-        perto = not (p.cidades or p.estados) or not (v.cidade or v.estado)
-
+    perto = any(normalizar(cidade) in p.cidades or sigla(estado) in p.estados for cidade, estado in v.locais)
+    if not perto and not v.brasil:
+        return f"fora do Brasil ({v.onde})"
     if v.modelo == "remoto":
         return "" if "remoto" in p.modelos else "é remota"
     if p.modelos == {"remoto"}:
         return "não é remota" if v.modelo else "não informa se é remota"
     if v.modelo and v.modelo not in p.modelos:
         return f"é {v.modelo}"
-    return "" if perto else f"fica em {v.cidade or v.estado}"
+    # Sem lista de lugares vale o país todo; local não informado passa, e o relatório avisa
+    if perto or not v.locais or not (p.cidades or p.estados):
+        return ""
+    return f"fica em {v.onde}"

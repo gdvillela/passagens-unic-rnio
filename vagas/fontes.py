@@ -7,10 +7,10 @@ formato, a leitura falha e o erro aparece, em vez de virar "nenhuma vaga nova".
 import html
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .rede import http_json
-from .texto import cidade_de, modelo_do_texto, no_brasil, normalizar, sigla
+from .texto import lugares, modelo_do_texto, no_brasil, normalizar, sigla
 
 
 @dataclass
@@ -20,14 +20,16 @@ class Vaga:
     titulo: str
     empresa: str
     link: str
-    cidade: str = ""
-    estado: str = ""
+    locais: list = field(default_factory=list)      # [(cidade, estado)]; vazia = não informado
     brasil: bool = True         # fica no Brasil ou aceita quem mora aqui
     modelo: str = ""            # remoto | hibrido | presencial | "" (a fonte não informa)
     tipo: str = ""              # efetivo, estágio, banco de talentos...
     publicada: str = ""         # AAAA-MM-DD
     prazo: str = ""             # AAAA-MM-DD
     descricao: str = ""         # texto sem HTML
+
+    def __post_init__(self):
+        self.titulo, self.empresa = " ".join(self.titulo.split()), " ".join(self.empresa.split())
 
     @property
     def uid(self):
@@ -36,7 +38,11 @@ class Vaga:
     @property
     def chave(self):
         """Igual para a mesma vaga anunciada em sites diferentes."""
-        return "|".join(normalizar(x) for x in (self.empresa, self.titulo, self.cidade))
+        return "|".join(normalizar(x) for x in (self.empresa, self.titulo, " ".join(c for c, _ in self.locais)))
+
+    @property
+    def onde(self):
+        return ", ".join("/".join(x for x in (cidade, sigla(estado)) if x) for cidade, estado in self.locais)
 
 
 def sem_html(texto):
@@ -44,12 +50,13 @@ def sem_html(texto):
 
 
 class Gupy:
-    """API que o próprio portal.gupy.io usa. Não tem documentação oficial."""
+    """API interna do portal.gupy.io, sem documentação oficial. Mudou de endereço em 30/09/2026
+    e pode mudar de novo; quando isso acontece, o antigo responde HTTP 404."""
     nome = "gupy"
     vazia_e_suspeita = True
-    URL = "https://employability-portal.gupy.io/api/v1/jobs"
+    URL = "https://portal.gupy.io/api/job-search/jobs"
     POR_PAGINA = 100            # máximo aceito
-    MAXIMO = 1000               # por termo
+    MAX_PAGINAS = 10            # por termo
     MODELOS = {"remote": "remoto", "hybrid": "hibrido", "on-site": "presencial"}
     TIPOS = {"effective": "efetivo", "talent_pool": "banco de talentos", "internship": "estágio",
              "apprentice": "jovem aprendiz", "trainee": "trainee", "temporary": "temporário",
@@ -62,25 +69,26 @@ class Gupy:
 
     def buscar(self, termo):
         vagas = []
-        while True:
-            js = http_json(self.URL, {"jobName": termo, "limit": self.POR_PAGINA, "offset": len(vagas)})
-            pagina = js["data"]
+        for n in range(self.MAX_PAGINAS):
+            pagina = http_json(self.URL, {"jobName": termo, "limit": self.POR_PAGINA, "offset": n * self.POR_PAGINA})["data"]
             vagas += [self._vaga(d) for d in pagina]
-            total = js["pagination"]["total"]
-            if not pagina or len(vagas) >= min(total, self.MAXIMO):
-                break
-        if total > len(vagas):
-            print(f"  aviso: “{termo}” tem {total} resultados; li os {len(vagas)} primeiros. Use um termo mais específico.")
+            if len(pagina) < self.POR_PAGINA:   # o "total" da resposta não serve: com limit=100 ele para em 100
+                return vagas
+        print(f"  aviso: “{termo}” tem mais de {len(vagas)} resultados; li os mais recentes. Use um termo mais específico.")
         return vagas
 
     def _vaga(self, d):
         tipo = (d.get("type") or "").removeprefix("vacancy_type_")
+        cidade, estado = d.get("city") or "", d.get("state") or ""
+        junto = None if estado else re.fullmatch(r"(.+?)[\s,/-]+([A-Za-z]{2})", cidade)
+        if junto and sigla(junto[2]):       # digitado à mão pela empresa: "Belo Horizonte Mg"
+            cidade, estado = junto[1], junto[2]
         return Vaga(
             fonte=self.nome, id=str(d["id"]), titulo=d["name"], link=d["jobUrl"],
             empresa=d.get("careerPageName") or "",
-            cidade=d.get("city") or "", estado=d.get("state") or "",
-            brasil=no_brasil(d.get("country") or ""),
-            modelo="remoto" if d.get("isRemoteWork") else self.MODELOS.get(d.get("workplaceType"), ""),
+            locais=[(cidade, estado)] if cidade or estado else [],
+            brasil=bool(estado) or no_brasil(cidade),       # em vaga de outro país o estado vem vazio
+            modelo=self.MODELOS.get(d.get("workplaceType"), ""),
             tipo=self.TIPOS.get(tipo, tipo.replace("_", " ")),
             publicada=(d.get("publishedDate") or "")[:10], prazo=(d.get("applicationDeadline") or "")[:10],
             descricao=sem_html(d.get("description")),
@@ -106,7 +114,7 @@ class Greenhouse:
         return Vaga(
             fonte=self.nome, id=str(d["id"]), titulo=d["title"], link=d["absolute_url"],
             empresa=d.get("company_name") or empresa,
-            cidade=cidade_de(local) or local, brasil=no_brasil(local),
+            locais=lugares(local), brasil=no_brasil(local),
             modelo=modelo_do_texto(f"{d['title']} {local}", descricao),
             publicada=(d.get("first_published") or d.get("updated_at") or "")[:10],
             descricao=descricao,
@@ -130,35 +138,12 @@ class Adzuna:
 
     def _vaga(self, d):
         titulo, descricao = sem_html(d["title"]), sem_html(d.get("description"))
-        local = d.get("location") or {}
         return Vaga(
             fonte=self.nome, id=str(d["id"]), titulo=titulo, link=d["redirect_url"],
             empresa=(d.get("company") or {}).get("display_name") or "",
-            cidade=cidade_de(local.get("display_name")),
-            estado=next((a for a in local.get("area") or [] if sigla(a)), ""),
+            locais=lugares((d.get("location") or {}).get("display_name")),
             modelo=modelo_do_texto(titulo, descricao),
             publicada=(d.get("created") or "")[:10], descricao=descricao,
-        )
-
-
-class Remotive:
-    """Vagas remotas internacionais, em inglês. Uma chamada só, com a lista inteira: a
-    Remotive pede poucas consultas por dia."""
-    nome = "remotive"
-    vazia_e_suspeita = True
-    URL = "https://remotive.com/api/remote-jobs"
-    alvos = ["todas"]
-
-    def buscar(self, _):
-        return [self._vaga(d) for d in http_json(self.URL)["jobs"]]
-
-    def _vaga(self, d):
-        onde = d.get("candidate_required_location") or ""
-        return Vaga(
-            fonte=self.nome, id=str(d["id"]), titulo=d["title"], link=d["url"],
-            empresa=d.get("company_name") or "",
-            cidade=onde, brasil=no_brasil(onde), modelo="remoto",
-            publicada=(d.get("publication_date") or "")[:10], descricao=sem_html(d.get("description")),
         )
 
 
@@ -171,8 +156,6 @@ def criar(perfil):
         fontes.append(Greenhouse(perfil.greenhouse))
     if os.getenv("ADZUNA_APP_ID") and os.getenv("ADZUNA_APP_KEY"):
         fontes.append(Adzuna(perfil.buscas))
-    if perfil.remotive:
-        fontes.append(Remotive())
     return fontes
 
 

@@ -31,6 +31,5 @@ minimo = 3              # com menos pontos que isso, a vaga entra no relatório 
 
 [fontes]
 gupy = true
-greenhouse = []         # empresas que usam o Greenhouse: o final do endereço boards.greenhouse.io/EMPRESA
-remotive = false        # remotas internacionais; os termos precisam estar em inglês
+greenhouse = []         # empresas que usam o Greenhouse, pelo nome no endereço: ["c6bank", "stone", "quintoandar", "vtex"]
 # A Adzuna entra sozinha quando existem as variáveis ADZUNA_APP_ID e ADZUNA_APP_KEY.
