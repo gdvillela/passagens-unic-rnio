@@ -7,6 +7,7 @@ Python 3.11+, só biblioteca padrão (sem `pip install`).
 ```bash
 cp vagas/perfil.exemplo.toml vagas/perfil.toml    # edite com o seu interesse
 python -m vagas                                   # mostra as novas e grava dados/vagas/relatorio.md
+python -m vagas --dias 1                          # só as publicadas ontem
 python -m unittest                                # testes, sem rede
 ```
 
@@ -31,6 +32,10 @@ LinkedIn, Indeed e Catho ficaram de fora: não têm API aberta de busca, e Linke
 As APIs da Gupy e da InHire são as que os sites delas usam; não têm documentação oficial e podem mudar. Se isso acontecer, a execução termina com erro em vez de parecer um dia sem vagas.
 
 Greenhouse e InHire não têm busca geral: só aparecem as empresas que estão na lista. Para achar outras, pesquise no Google `site:inhire.app analista de dados` e copie o começo do endereço.
+
+## Rodar todo dia em outro lugar
+
+O programa guarda em `dados/vagas/estado.json` o que já avisou, para não repetir. Se a pasta não fica guardada de um dia para o outro, use `--dias N`: ele mostra só as publicadas nos N dias antes de hoje (1 para rodar todo dia; 3 na segunda-feira, se não roda no fim de semana). As publicadas hoje ficam para a próxima busca, e as sem data aparecem só no relatório.
 
 ## Rodar todo dia no GitHub
 

@@ -3,6 +3,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import tempfile
 import threading
 import unittest
@@ -335,7 +336,7 @@ class Ciclo(unittest.TestCase):
         with open(self.perfil, "w", encoding="utf-8") as f:
             f.write('buscas = ["analista de dados"]\n[pontos]\nsql = 2\n[avisar]\nminimo = 2\n' + resto)
 
-    def rodar(self, *registros, issue=False, dia=HOJE, privado=True, github=None, erro_fonte=None):
+    def rodar(self, *registros, issue=False, dia=HOJE, privado=True, github=None, erro_fonte=None, opcoes=()):
         """Devolve (código de saída, corpos das issues criadas, tela)."""
         issues = []
 
@@ -346,7 +347,7 @@ class Ciclo(unittest.TestCase):
                 raise RuntimeError(github)
             issues.append(body["body"])
         fonte = {"side_effect": RuntimeError(erro_fonte)} if erro_fonte else {"return_value": pagina(*registros)}
-        args = ["--perfil", self.perfil, "--pasta", self.pasta] + (["--issue"] if issue else [])
+        args = ["--perfil", self.perfil, "--pasta", self.pasta, *opcoes] + (["--issue"] if issue else [])
         with mock.patch.object(fontes, "http_json", **fonte) as self.busca, \
                 mock.patch.object(saida, "http_json", side_effect=api_github), \
                 contextlib.redirect_stdout(io.StringIO()) as tela:
@@ -369,6 +370,15 @@ class Ciclo(unittest.TestCase):
         self.assertIn("job/3)", issues[0])
         self.assertIn("vista desde 22/12", self.relatorio())
         self.assertEqual(self.rodar(gupy(1), gupy(3), issue=True, dia="2026-12-24")[1], [])
+
+    def test_dias_nao_repete_nem_perde_vaga_sem_o_registro(self):
+        registros = [gupy(int(d), publishedDate=f"2026-12-{d}T12:00:00.000Z") for d in ("18", "19", "20", "21", "22")]
+        vistas = []
+        for dia, dias in (("2026-12-21", "3"), ("2026-12-22", "1"), ("2026-12-23", "1")):     # segunda, terça e quarta
+            tela = self.rodar(*registros, gupy(99, publishedDate=None), dia=dia, opcoes=["--dias", dias])[2]
+            vistas += re.findall(r"job/(\d+)", tela)
+            os.remove(os.path.join(self.pasta, "estado.json"))
+        self.assertEqual(sorted(vistas), ["18", "19", "20", "21", "22"])
 
     def test_aviso_que_nao_chegou_volta_no_dia_seguinte(self):
         codigo, _, tela = self.rodar(gupy(1), issue=True, github="HTTP 403: sem permissão")
