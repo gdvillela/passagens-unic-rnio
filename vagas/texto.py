@@ -26,10 +26,12 @@ ABERTA_AO_BRASIL = ("brasil", "brazil", "latam", "latin america", "america latin
 _NAO_E_LUGAR = ABERTA_AO_BRASIL + ("remot*", "hibrid*", "hybrid", "presencial", "onsite", "on site")
 # "#LI-Remote" e parecidas são etiquetas que as empresas põem no texto para o LinkedIn
 _MODELO_NA_DESCRICAO = {
-    "hibrido": ("#li hybrid", "modelo hibrido", "trabalho hibrido", "regime hibrido", "formato hibrido"),
+    "hibrido": ("#li hybrid", "modelo hibrido", "trabalho hibrido", "regime hibrido", "formato hibrido",
+                "presencial hibrido", "presencial com flexibilidade"),
     "remoto": ("#li remote", "100 remot*", "totalmente remot*", "modelo remoto", "fully remote",
                "modelo remote first", "trabalho remote first", "remote first model"),
-    "presencial": ("#li onsite", "100 presencial", "totalmente presencial", "modelo presencial", "regime presencial"),
+    # "totalmente presencial" fica de fora: a XP escreve "podendo ser totalmente presencial", conforme a função
+    "presencial": ("#li onsite", "100 presencial", "modelo presencial", "regime presencial"),
 }
 
 

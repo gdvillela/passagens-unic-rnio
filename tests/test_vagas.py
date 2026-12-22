@@ -84,7 +84,9 @@ class Texto(unittest.TestCase):
         self.assertEqual(modelo_do_texto("Analista", "Vaga 100% remota"), "remoto")
         self.assertEqual(modelo_do_texto("Analista", "Atuação 100% presencial no escritório"), "presencial")
         self.assertEqual(modelo_do_texto("Analista", "Auxílio home office para contratos híbridos ou remotos. #LI-Onsite"), "presencial")
-        for solto in ("Prestar suporte remoto", "Auxílio home office para contratos híbridos ou remotos", "Nuvem híbrida"):
+        self.assertEqual(modelo_do_texto("Analista", "atuar no modelo presencial híbrido, de três a cinco vezes por semana"), "hibrido")
+        for solto in ("Prestar suporte remoto", "Auxílio home office para contratos híbridos ou remotos", "Nuvem híbrida",
+                      "Presencial Flexível: varia com a função, podendo ser totalmente presencial para frentes de negócio"):
             self.assertEqual(modelo_do_texto("Analista", solto), "", solto)
 
 
