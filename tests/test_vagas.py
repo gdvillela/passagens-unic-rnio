@@ -168,7 +168,7 @@ class Filtro(unittest.TestCase):
 
     def test_pontos(self):
         r = avaliar(vaga(descricao="Inglês fluente, SQL, Power BI, SQL"), montar(PERFIL), HOJE)
-        self.assertEqual((r.pontos, r.termos), (4, ["power bi", "sql", "menos ingles fluente"]))
+        self.assertEqual((r.pontos, r.termos), (4, [("power bi", 3), ("sql", 2), ("ingles fluente", -1)]))
 
 
 class Fontes(unittest.TestCase):
@@ -263,15 +263,17 @@ class Saida(unittest.TestCase):
         self.assertNotIn("javascript", saida._item(Resultado(vaga(link="javascript:alert(1)")), HOJE))
 
     def test_telegram_cabe_no_limite(self):
-        novas = [Resultado(vaga(id=str(i), titulo="Analista de Dados <Sr> " + "x" * 80), pontos=5, termos=["sql"]) for i in range(60)]
+        novas = [Resultado(vaga(id=str(i), titulo="Analista de Dados <Sr> " + "x" * 80), pontos=5, termos=[("sql", 5)]) for i in range(60)]
         texto = saida.texto_telegram(novas, HOJE)
         self.assertLess(len(texto), 4096)
         self.assertIn("&lt;Sr&gt;", texto)
         mostradas = texto.count("<a href")
         self.assertIn(f"E mais {60 - mostradas} no relatório", texto)
 
-    def test_pontos_sem_o_asterisco_do_perfil(self):
-        self.assertEqual(saida.pontos(Resultado(vaga(), pontos=1, termos=["kaizen*"])), "1 ponto: kaizen")
+    def test_pontos_mostram_a_conta(self):
+        self.assertEqual(saida.pontos(Resultado(vaga(), pontos=1, termos=[("kaizen*", 1)])), "1 ponto: kaizen (1)")
+        self.assertEqual(saida.pontos(Resultado(vaga(), pontos=2, termos=[("mapear + processo*", 3), ("sql", -1)])),
+                         "2 pontos: mapear e processo (3), sql (-1)")
         self.assertEqual(saida.pontos(Resultado(vaga(), pontos=0)), "")
 
     def test_datas_de_outro_ano(self):

@@ -13,7 +13,7 @@ python -m unittest                                # testes, sem rede
 ## Como decide
 
 1. **Filtro**, com o que está em `perfil.toml`: termos no título, tipo de contrato, prazo de inscrição, modelo (remoto, híbrido, presencial) e cidade ou estado. Remota entra de qualquer lugar. Quando a vaga não informa o local, ela passa e o relatório diz "local não informado".
-2. **Pontos**: soma os pesos dos termos que aparecem no título ou na descrição. Servem para ordenar e para definir o mínimo que gera aviso.
+2. **Pontos**: soma os pesos dos termos que aparecem no título ou na descrição, uma vez cada. Servem para ordenar e para definir o mínimo que gera aviso. O aviso mostra a conta: `6 pontos: power bi (3), sql (3)`.
 
 O relatório também lista as vagas que tinham o título certo mas caíram em outro filtro, com o motivo. É por ali que se descobre um filtro rígido demais.
 

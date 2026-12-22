@@ -16,7 +16,7 @@ class Resultado:
     vaga: object
     motivo: str = ""                                # por que ficou fora; vazio = no perfil
     pontos: int = 0
-    termos: list = field(default_factory=list)      # os que somaram, do maior peso para o menor
+    termos: list = field(default_factory=list)      # [(termo, peso)] dos que somaram, do maior peso para o menor
 
 
 def avaliar(vaga, perfil, hoje):
@@ -25,9 +25,9 @@ def avaliar(vaga, perfil, hoje):
         return Resultado(vaga, motivo)
     # O original fica junto porque descolar também parte nomes como "JavaScript"
     texto = normalizar(f"{vaga.titulo} {vaga.descricao} {descolar(vaga.descricao)}")
-    achados = sorted(((peso, termo) for termo, peso in perfil.pontos.items() if contem(texto, termo)),
-                     key=lambda x: -x[0])
-    return Resultado(vaga, "", sum(p for p, _ in achados), [t if p >= 0 else f"menos {t}" for p, t in achados])
+    achados = sorted(((termo, peso) for termo, peso in perfil.pontos.items() if contem(texto, termo)),
+                     key=lambda x: -x[1])
+    return Resultado(vaga, "", sum(peso for _, peso in achados), achados)
 
 
 def _titulo(v, p):

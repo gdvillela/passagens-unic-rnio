@@ -47,9 +47,11 @@ def detalhes(v, hoje):
 
 
 def pontos(r):
+    """A conta à vista: "5 pontos: power bi (3), sql (2)"."""
     if not r.termos:
         return ""
-    return f"{r.pontos} ponto{'' if abs(r.pontos) == 1 else 's'}: {', '.join(r.termos).replace('*', '')}"
+    conta = ", ".join(f"{termo.replace('*', '').replace(' + ', ' e ')} ({peso})" for termo, peso in r.termos)
+    return f"{r.pontos} ponto{'' if abs(r.pontos) == 1 else 's'}: {conta}"
 
 
 def _item(r, hoje, caixa="", vista=""):
@@ -68,6 +70,8 @@ def relatorio(no_perfil, fora, falhas, estado, minimo, hoje):
     linhas = [f"# Vagas em {_dia(hoje, '')}", ""]
     for f in falhas:
         linhas += [f"> ⚠️ Falhou nesta busca, e as vagas de lá não estão aqui: {md(f)}", ""]
+    if no_perfil:
+        linhas += ["Em ordem de pontos: cada termo do perfil que aparece no anúncio soma, uma vez, o peso entre parênteses.", ""]
     for titulo, grupo in ((f"Novas ({len(novas)})", novas), (f"Já vistas, ainda abertas ({len(vistas)})", vistas),
                           (f"No perfil, com menos de {minimo} pontos ({len(fracas)})", fracas)):
         if grupo:
