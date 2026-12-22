@@ -23,11 +23,14 @@ O relatório também lista as vagas que tinham o título certo mas caíram em ou
 |---|---|---|
 | **Gupy** | Empresas brasileiras que usam a Gupy, uma das principais plataformas de seleção do país | Nada |
 | **Greenhouse** | Empresas que publicam por lá, como C6 Bank, Stone, QuintoAndar e VTEX | Nome da empresa em `greenhouse = [...]` |
+| **InHire** | Empresas que publicam por lá, como Cielo, KPMG, Magalu e Riachuelo | Nome da empresa em `inhire = [...]`: o de `cielo.inhire.app` é `cielo` |
 | **Adzuna** | Agregador de vários sites brasileiros | Chave grátis em developer.adzuna.com, nas variáveis `ADZUNA_APP_ID` e `ADZUNA_APP_KEY`. Escrita pela documentação; ainda não testada com chave real |
 
-Sites sem API aberta de busca, como LinkedIn e Indeed, ficaram de fora. Para eles, use o alerta por e-mail do próprio site.
+LinkedIn, Indeed e Catho ficaram de fora: não têm API aberta de busca, e LinkedIn e Catho proíbem robôs. Para eles, use o alerta por e-mail do próprio site.
 
-A API da Gupy é a que o portal dela usa; não tem documentação oficial e pode mudar. Se isso acontecer, a execução termina com erro em vez de parecer um dia sem vagas.
+As APIs da Gupy e da InHire são as que os sites delas usam; não têm documentação oficial e podem mudar. Se isso acontecer, a execução termina com erro em vez de parecer um dia sem vagas.
+
+Greenhouse e InHire não têm busca geral: só aparecem as empresas que estão na lista. Para achar outras, pesquise no Google `site:inhire.app analista de dados` e copie o começo do endereço.
 
 ## Rodar todo dia no GitHub
 

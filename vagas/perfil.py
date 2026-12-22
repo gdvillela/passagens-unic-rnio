@@ -17,7 +17,7 @@ ESQUEMA = {
     "local": {"modelos": list, "cidades": list, "estados": list},
     "pontos": "termo = peso",
     "avisar": {"minimo": int},
-    "fontes": {"gupy": bool, "greenhouse": list},
+    "fontes": {"gupy": bool, "greenhouse": list, "inhire": list},
 }
 
 
@@ -37,6 +37,7 @@ class Perfil:
     minimo: int
     gupy: bool
     greenhouse: list
+    inhire: list
 
 
 def _conferir(dados, esquema, onde=""):
@@ -93,6 +94,7 @@ def montar(dados):
         minimo=dados.get("avisar", {}).get("minimo", 0),
         gupy=fontes.get("gupy", True),
         greenhouse=fontes.get("greenhouse", []),
+        inhire=fontes.get("inhire", []),
     )
 
 

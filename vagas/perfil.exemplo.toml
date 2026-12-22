@@ -32,4 +32,5 @@ minimo = 3              # com menos pontos que isso, a vaga entra no relatório 
 [fontes]
 gupy = true
 greenhouse = []         # empresas que usam o Greenhouse, pelo nome no endereço: ["c6bank", "stone", "quintoandar", "vtex"]
+inhire = []             # empresas que usam a InHire, também pelo nome no endereço: cielo.inhire.app é "cielo"
 # A Adzuna entra sozinha quando existem as variáveis ADZUNA_APP_ID e ADZUNA_APP_KEY.

@@ -9,6 +9,7 @@ import os
 import re
 from dataclasses import dataclass, field
 
+from .filtro import avaliar
 from .rede import http_json
 from .texto import lugares, modelo_do_texto, no_brasil, normalizar, sigla
 
@@ -121,6 +122,56 @@ class Greenhouse:
         )
 
 
+class InHire:
+    """Páginas de carreiras de empresas que usam a InHire, pela API que essas páginas usam (sem documentação).
+    A lista traz só título, modelo e local. O resto vem do anúncio, lido apenas nas vagas que `interessa` aprova."""
+    nome = "inhire"
+    vazia_e_suspeita = False
+    URL = "https://api.inhire.app/job-posts/public/pages"
+    MODELOS = {"Remote": "remoto", "Hybrid": "hibrido", "On-site": "presencial"}
+
+    def __init__(self, empresas, interessa):
+        self.alvos, self.interessa = empresas, interessa
+
+    def buscar(self, empresa):
+        principal = self._ler(empresa)
+        registros = list(principal["jobsPage"])
+        # Páginas por área. A principal não repete o que está nelas: na Cielo, mostrava 18 de 176 vagas
+        for pagina in principal.get("otherCareerPages") or []:
+            registros += self._ler(empresa, f"/careerPage/{pagina['careerPage']}")["jobsPage"]
+        vagas = []
+        for d in {d["jobId"]: d for d in registros}.values():
+            v = self._vaga(d, empresa, principal["tenantName"])
+            if not self.interessa(v) or self._completar(v, empresa):
+                vagas.append(v)
+        return vagas
+
+    def _ler(self, empresa, caminho=""):
+        return http_json(self.URL + caminho, headers={"X-Tenant": empresa})
+
+    def _vaga(self, d, empresa, nome):
+        cidade, estado = d.get("locationCity") or "", d.get("locationState") or ""
+        return Vaga(
+            fonte=self.nome, id=d["jobId"], titulo=d["displayName"], empresa=nome,
+            link=f"https://{empresa}.inhire.app/vagas/{d['jobId']}/vaga",    # sem nada depois do código, o site diz "link inválido"
+            locais=[(cidade, estado)] if cidade or estado else [],
+            brasil=(d.get("location") or "").split(",")[-1].strip() in ("", "BR", "Brasil"),
+            modelo=self.MODELOS.get(d.get("workplaceType"), ""),
+        )
+
+    def _completar(self, v, empresa):
+        """Lê o anúncio. Devolve False se a vaga saiu do ar depois da lista."""
+        try:
+            d = self._ler(empresa, f"/{v.id}")
+        except RuntimeError as e:
+            if str(e).startswith("HTTP 404"):
+                return False
+            raise
+        v.descricao, v.publicada = sem_html(d["description"]), (d.get("publishedAt") or "")[:10]
+        v.tipo = ", ".join(d.get("contractType") or [])
+        return True
+
+
 class Adzuna:
     """Agregador de vários sites de vagas. A descrição vem cortada, então os pontos saem menores."""
     nome = "adzuna"
@@ -154,6 +205,8 @@ def criar(perfil):
         fontes.append(Gupy(perfil.buscas))
     if perfil.greenhouse:
         fontes.append(Greenhouse(perfil.greenhouse))
+    if perfil.inhire:
+        fontes.append(InHire(perfil.inhire, lambda v: not avaliar(v, perfil, hoje="").motivo))
     if os.getenv("ADZUNA_APP_ID") and os.getenv("ADZUNA_APP_KEY"):
         fontes.append(Adzuna(perfil.buscas))
     return fontes

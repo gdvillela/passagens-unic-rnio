@@ -11,7 +11,7 @@ from unittest import mock
 
 from vagas import cli, fontes, rede, saida
 from vagas.filtro import SEM_TERMO, Resultado, avaliar
-from vagas.fontes import Adzuna, Greenhouse, Gupy, Vaga, sem_repetidas
+from vagas.fontes import Adzuna, Greenhouse, Gupy, InHire, Vaga, sem_repetidas
 from vagas.perfil import ErroPerfil, carregar, montar
 from vagas.texto import contem, descolar, lugares, modelo_do_texto, no_brasil, normalizar, sigla
 
@@ -37,6 +37,12 @@ def gupy(id=1, **k):
             "city": "Campinas", "state": "São Paulo", "workplaceType": "hybrid",
             "type": "vacancy_type_effective", "publishedDate": "2026-12-20T12:00:00.000Z",
             "applicationDeadline": "2027-01-05T00:00:00.000Z", "description": "SQL e Power&nbsp;BI", **k}
+
+
+def inhire(id="1", **k):
+    """Registro da lista de uma empresa na InHire."""
+    return {"jobId": id, "displayName": "Analista de Dados", "status": "published", "workplaceType": "Hybrid",
+            "location": "Campinas, SP, BR", "locationCity": "Campinas", "locationState": "SP", **k}
 
 
 def pagina(*registros):
@@ -112,6 +118,7 @@ class PerfilTest(unittest.TestCase):
             ({**b, "pontos": {"sql": True}}, "sql"),
             ({**b, "avisar": {"minimo": "3"}}, "avisar.minimo"),
             ({**b, "fontes": {"gupy": "sim"}}, "fontes.gupy"),
+            ({**b, "fontes": {"inhire": "cielo"}}, "fontes.inhire"),
         ):
             with self.assertRaisesRegex(ErroPerfil, trecho):
                 montar(dados)
@@ -215,6 +222,32 @@ class Fontes(unittest.TestCase):
             "content": "&lt;p&gt;SQL &amp;amp; Power BI&lt;/p&gt;"}]})[0]
         self.assertEqual((v.empresa, v.modelo, v.brasil, v.publicada), ("Acme", "remoto", True, "2026-12-01"))
         self.assertEqual(v.descricao.strip(), "SQL & Power BI")
+
+    ANUNCIO = {"description": "<p>SQL &amp; Power BI</p>", "publishedAt": "2026-12-01T10:00:00.000Z", "contractType": ["CLT"]}
+
+    def test_inhire(self):
+        cozinha = inhire("2", displayName="Cozinheiro", workplaceType="On-site", location="Bogotá, Bogotá, CO", locationCity="Bogotá", locationState="Bogotá")
+        remota = inhire("3", workplaceType="Remote", location="BR", locationCity=None, locationState=None)
+        v, outra, da_area = self.ler(
+            InHire(["acme"], lambda v: v.titulo == "Analista de Dados"),
+            {"tenantName": "ACME", "jobsPage": [inhire(), cozinha], "otherCareerPages": [{"careerPage": "ti", "name": "TI"}]},
+            {"tenantName": "ACME", "jobsPage": [inhire(), remota]}, self.ANUNCIO, {**self.ANUNCIO, "contractType": None})
+        # As duas listas e o anúncio só das duas que interessam; a vaga repetida nas duas páginas é lida uma vez
+        self.assertEqual([c.args[0].removeprefix(InHire.URL) for c in self.chamadas], ["", "/careerPage/ti", "/1", "/3"])
+        self.assertTrue(all(c.kwargs["headers"] == {"X-Tenant": "acme"} for c in self.chamadas))
+        self.assertEqual((v.uid, v.empresa, v.link, v.onde, v.brasil, v.modelo, v.tipo, v.publicada),
+                         ("inhire:1", "ACME", "https://acme.inhire.app/vagas/1/vaga", "Campinas/SP", True, "hibrido", "CLT", "2026-12-01"))
+        self.assertEqual(normalizar(v.descricao), "sql power bi")
+        self.assertEqual((outra.brasil, outra.modelo, outra.descricao), (False, "presencial", ""))
+        self.assertEqual((da_area.locais, da_area.brasil, da_area.modelo, da_area.tipo), ([], True, "remoto", ""))
+
+    def test_inhire_vaga_que_saiu_do_ar(self):
+        lista = {"tenantName": "ACME", "jobsPage": [inhire("1"), inhire("2")]}      # sem páginas por área, o campo não vem
+        fonte = InHire(["acme"], lambda v: True)
+        fechada = RuntimeError('HTTP 404: {"message":"Job page not found"}')
+        self.assertEqual([v.id for v in self.ler(fonte, lista, fechada, self.ANUNCIO)], ["2"])
+        with self.assertRaisesRegex(RuntimeError, "HTTP 500"):
+            self.ler(fonte, lista, RuntimeError("HTTP 500: x"))
 
     def test_adzuna(self):
         with mock.patch.dict(os.environ, {"ADZUNA_APP_ID": "a", "ADZUNA_APP_KEY": "b"}):
@@ -379,6 +412,19 @@ class Ciclo(unittest.TestCase):
         self.assertIn("1 para avisar", t.getvalue())
         self.escrever_perfil("")
         self.assertIn("0 para avisar", self.rodar(gupy(1), dia="2026-12-23")[2])
+
+    def test_inhire_le_so_os_anuncios_que_passam_no_filtro_da_lista(self):
+        self.escrever_perfil('[titulo]\ndescarta = ["estagi*"]\n[local]\nmodelos = ["hibrido"]\n[fontes]\ngupy = false\ninhire = ["acme"]\n')
+        anuncio = {"description": "SQL", "publishedAt": "2026-12-01T10:00:00.000Z", "contractType": ["CLT"]}
+        respostas = {"": {"tenantName": "ACME", "jobsPage": [
+                        inhire("a"), inhire("b", displayName="Cozinheiro"), inhire("c", workplaceType="On-site"), inhire("d")]},
+                     "/a": anuncio, "/d": {**anuncio, "contractType": ["Estágio"]}}       # ler "b" ou "c" daria erro
+        with mock.patch.object(fontes, "http_json", side_effect=lambda url, **_: respostas[url.removeprefix(InHire.URL)]), \
+                contextlib.redirect_stdout(io.StringIO()) as t:
+            codigo = cli.main(["--perfil", self.perfil, "--pasta", self.pasta], hoje=HOJE)
+        self.assertEqual(codigo, 0, t.getvalue())
+        self.assertIn("4 vagas lidas, 1 no perfil, 1 para avisar", t.getvalue())
+        self.assertIn("2 pontos: sql (2)", t.getvalue())
 
     def test_estado_esquece_so_o_que_saiu_do_ar(self):
         self.rodar(gupy(1), gupy(2), dia="2026-01-01")
