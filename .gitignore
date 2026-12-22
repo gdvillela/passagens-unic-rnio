@@ -3,3 +3,8 @@ __pycache__/
 demo.db
 relatorio_demo.*
 apify_bruto/
+
+# Monitor de vagas: o perfil e os resultados mostram a sua busca de emprego. O workflow só
+# os grava aqui (com git add -f) se o repositório for privado.
+vagas/perfil.toml
+dados/vagas/

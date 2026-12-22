@@ -4,6 +4,8 @@ Ferramenta que varre APIs de voos partindo do Brasil (para outros estados e para
 
 Python 3.10+, só biblioteca padrão (sem `pip install`).
 
+Este repositório também tem um [monitor de vagas de emprego](vagas/README.md), independente deste.
+
 ## Como rodar
 
 ```bash

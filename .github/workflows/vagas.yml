@@ -1,0 +1,33 @@
+name: monitor-vagas
+on:
+  schedule:
+    - cron: "23 9 * * *"   # 6h23 (horário de Brasília), 1x ao dia
+  workflow_dispatch:             # botão "Run workflow" para rodar na hora
+permissions:
+  contents: write
+  issues: write
+concurrency: busca-unicornio     # o mesmo do scan.yml: os dois fazem commit e não podem rodar juntos
+jobs:
+  vagas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Buscar vagas
+        run: python -m vagas --issue   # recusa-se a rodar se o repositório for público
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
+          ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
+      - name: Guardar relatório e registro de avisos no repositório
+        if: always()
+        run: |
+          [ -d dados/vagas ] || exit 0
+          git config user.name "monitor-vagas"
+          git config user.email "actions@users.noreply.github.com"
+          git add -f dados/vagas
+          git diff --cached --quiet || git commit -m "Vagas $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push

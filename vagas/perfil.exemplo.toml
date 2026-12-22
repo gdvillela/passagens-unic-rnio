@@ -1,0 +1,36 @@
+# Exemplo de perfil de busca. Copie para vagas/perfil.toml e troque pelo seu interesse.
+#
+# Acento e maiúscula não importam, e cada termo vale por palavra inteira.
+#   "estagi*"               o asterisco vale por qualquer terminação: estágio, estagiário, estagiária
+#   "analista + dados"      as duas palavras no texto, em qualquer ordem
+
+# O que pesquisar nos sites. Cada termo vira uma busca.
+buscas = ["analista de dados", "business intelligence"]
+
+[titulo]
+# O título precisa ter pelo menos um destes. Sem esta linha, valem os termos de "buscas".
+precisa = ["analista + dados", "bi", "business intelligence"]
+# E nenhum destes, nem no título nem no tipo de contrato.
+descarta = ["estagi*", "aprendiz", "banco de talentos"]
+
+[local]
+modelos = ["remoto", "hibrido", "presencial"]
+# Só para híbrido e presencial; remota entra de qualquer lugar. As duas listas vazias = Brasil todo.
+cidades = ["Campinas"]
+estados = []            # ["SC"] aceita qualquer cidade do estado
+
+# Somados quando o termo aparece no título ou na descrição. Servem para ordenar; podem ser negativos.
+[pontos]
+"power bi" = 3
+sql = 3
+python = 2
+"ingles fluente" = -1
+
+[avisar]
+minimo = 3              # com menos pontos que isso, a vaga entra no relatório mas não gera aviso
+
+[fontes]
+gupy = true
+greenhouse = []         # empresas que usam o Greenhouse: o final do endereço boards.greenhouse.io/EMPRESA
+remotive = false        # remotas internacionais; os termos precisam estar em inglês
+# A Adzuna entra sozinha quando existem as variáveis ADZUNA_APP_ID e ADZUNA_APP_KEY.
