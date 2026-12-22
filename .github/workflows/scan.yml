@@ -11,6 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with: { ref: "${{ github.ref }}" }   # a versão mais nova: enquanto este esperava na fila, o vagas.yml pode ter gravado
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - name: Buscar passagens

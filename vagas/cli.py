@@ -31,7 +31,9 @@ def main(argv=None, hoje=None):
     hoje = hoje or datetime.now(BRASILIA).date().isoformat()
 
     # Antes de qualquer outra coisa: em repositório público, issue, relatório e log expõem a busca de emprego
-    repo = os.environ["GITHUB_REPOSITORY"] if a.issue else None
+    repo = os.getenv("GITHUB_REPOSITORY") if a.issue else None
+    if a.issue and not (repo and os.getenv("GITHUB_TOKEN")):
+        sys.exit("--issue precisa das variáveis GITHUB_REPOSITORY e GITHUB_TOKEN; no GitHub Actions, veja vagas.yml.")
     if repo and not saida.repositorio_privado(repo):
         sys.exit(f"{repo} é público, e qualquer pessoa veria a sua busca de emprego. Nada foi buscado nem gravado. "
                  "Torne o repositório privado em Settings > General > Danger Zone > Change visibility.")

@@ -81,7 +81,7 @@ def montar(dados):
     if "" in estados.values():
         raise ErroPerfil(f"estado desconhecido: {next(e for e, s in estados.items() if not s)}")
 
-    perfil = Perfil(
+    return Perfil(
         buscas=buscas,
         precisa=titulo.get("precisa") or buscas,
         descarta=titulo.get("descarta", []),
@@ -94,7 +94,6 @@ def montar(dados):
         gupy=fontes.get("gupy", True),
         greenhouse=fontes.get("greenhouse", []),
     )
-    return perfil
 
 
 def carregar(caminho):

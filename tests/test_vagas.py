@@ -346,6 +346,13 @@ class Ciclo(unittest.TestCase):
         self.busca.assert_not_called()
         self.assertFalse(os.path.exists(self.pasta))
 
+    def test_issue_sem_as_variaveis_nao_pula_a_trava(self):
+        for falta in ("GITHUB_REPOSITORY", "GITHUB_TOKEN"):
+            with mock.patch.dict(os.environ, {falta: ""}), self.assertRaisesRegex(SystemExit, "precisa das variáveis"):
+                self.rodar(gupy(1), issue=True)
+            self.busca.assert_not_called()
+            self.assertFalse(os.path.exists(self.pasta))
+
     def test_fonte_fora_do_ar_termina_com_erro_e_sai_no_relatorio(self):
         self.rodar(gupy(1))
         codigo, _, tela = self.rodar(erro_fonte="HTTP 403: Monthly usage hard limit exceeded", dia="2026-12-23")
@@ -422,6 +429,13 @@ class Rede(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "HTTP 503"):
             rede.http_json(self.url, body={"a": 1})
         self.assertEqual(self.pedidos, [("POST", "/v", b'{"a": 1}')])
+
+    def test_token_com_quebra_de_linha_nao_aparece_no_erro(self):
+        self.respostas = [(404, "Not Found")]
+        with self.assertRaises(RuntimeError) as e:
+            rede.http_json(f"{self.url}/botSEGREDO\n/sendMessage", body={})
+        self.assertEqual(str(e.exception), "HTTP 404: Not Found")
+        self.assertEqual(self.pedidos[0][1], "/v/botSEGREDO%0A/sendMessage")
 
     def test_pagina_de_bloqueio(self):
         self.respostas = [(200, "<html>")] * 3

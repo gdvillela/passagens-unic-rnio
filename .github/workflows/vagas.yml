@@ -1,7 +1,7 @@
 name: monitor-vagas
 on:
   schedule:
-    - cron: "23 9 * * *"   # 6h23 (horário de Brasília), 1x ao dia
+    - cron: "23 3 * * *"   # 0h23 (horário de Brasília), 1x ao dia; o GitHub costuma atrasar horas
   workflow_dispatch:             # botão "Run workflow" para rodar na hora
 permissions:
   contents: write
@@ -12,6 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with: { ref: "${{ github.ref }}" }   # a versão mais nova: enquanto este esperava na fila, o outro pode ter gravado
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - name: Buscar vagas

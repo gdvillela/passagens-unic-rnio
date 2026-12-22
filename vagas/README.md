@@ -21,19 +21,21 @@ O relatório também lista as vagas que tinham o título certo mas caíram em ou
 
 | Fonte | O que cobre | Precisa de |
 |---|---|---|
-| **Gupy** | Empresas brasileiras que usam a Gupy, principal plataforma de seleção do país | Nada |
+| **Gupy** | Empresas brasileiras que usam a Gupy, uma das principais plataformas de seleção do país | Nada |
 | **Greenhouse** | Empresas que publicam por lá, como C6 Bank, Stone, QuintoAndar e VTEX | Nome da empresa em `greenhouse = [...]` |
-| **Adzuna** | Agregador de vários sites brasileiros | Chave grátis em developer.adzuna.com, nas variáveis `ADZUNA_APP_ID` e `ADZUNA_APP_KEY` |
+| **Adzuna** | Agregador de vários sites brasileiros | Chave grátis em developer.adzuna.com, nas variáveis `ADZUNA_APP_ID` e `ADZUNA_APP_KEY`. Escrita pela documentação; ainda não testada com chave real |
 
-LinkedIn, Indeed e Catho ficaram de fora porque não têm API aberta e proíbem coleta automática. Para eles, use o alerta por e-mail do próprio site.
+Sites sem API aberta de busca, como LinkedIn e Indeed, ficaram de fora. Para eles, use o alerta por e-mail do próprio site.
 
 A API da Gupy é a que o portal dela usa; não tem documentação oficial e pode mudar. Se isso acontecer, a execução termina com erro em vez de parecer um dia sem vagas.
 
 ## Rodar todo dia no GitHub
 
-O agendamento está em `.github/workflows/vagas.yml` e avisa abrindo uma issue com as vagas novas, que o GitHub manda para o seu e-mail. Se os secrets `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID` existirem, avisa também no Telegram.
+O agendamento está em `.github/workflows/vagas.yml`: uma vez por dia, de madrugada. O horário varia, porque o GitHub costuma atrasar as execuções agendadas em várias horas.
 
-**O repositório precisa ser privado.** O perfil, as issues e o relatório mostram que você está procurando emprego e onde. Em repositório público o programa para antes de buscar ou gravar qualquer coisa.
+O aviso é uma issue com as vagas novas, que o GitHub manda para o seu e-mail. Se os secrets `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID` existirem, avisa também no Telegram.
+
+**O repositório precisa ser privado.** O perfil, as issues e o relatório mostram que você está procurando emprego e onde. Em repositório público o programa para antes de buscar ou gravar qualquer coisa. Se ele voltar a ser público um dia, tudo o que já foi gravado (commits, issues e logs) fica visível.
 
 1. Torne o repositório privado: Settings > General > Danger Zone > Change visibility.
 2. Crie `vagas/perfil.toml` com o seu perfil: Add file > Create new file.

@@ -10,6 +10,8 @@ AGENTE = "monitor-vagas/1.0"
 
 
 def http_json(url, params=None, headers=None, body=None, tentativas=3):
+    # Sem codificar, um token colado com quebra de linha daria um erro que mostra o endereço inteiro, token incluso
+    url = urllib.parse.quote(url, safe=":/")
     if params:
         url += "?" + urllib.parse.urlencode(params)
     cabecalhos = {"User-Agent": AGENTE, "Accept": "application/json", **(headers or {})}
